@@ -1,0 +1,1039 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>Lost in London: 1843 — The Time Machine</title>
+  
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+  <style>
+    @font-face {
+      font-family: 'Spectral';
+      src: url('assets/fonts/Spectral-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Spectral';
+      src: url('assets/fonts/Spectral-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --parchment: #f6ebd4;
+      --parchment-dark: #e6d4ae;
+      --ink: #2a1d14;
+      --ink-soft: #543e2d;
+      --brass: #c9923b;
+      --brass-light: #ecc56f;
+      --brass-dark: #7a5219;
+      --burgundy: #6e1f27;
+      --burgundy-light: #932e38;
+      --wood: #281911;
+      --wood-panel: rgba(34, 21, 14, 0.92);
+      --gold-glow: rgba(240, 194, 96, 0.45);
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: #140d0a;
+      font-family: 'Spectral', Georgia, serif;
+      color: var(--ink);
+      user-select: none;
+    }
+
+    #game-root {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+    }
+    #game-root canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    #ui-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: max(12px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+    }
+
+    .pointer-auto { pointer-events: auto; }
+    .hidden { display: none !important; }
+
+    .vic-btn {
+      font-family: 'Spectral', Georgia, serif;
+      font-weight: 700;
+      font-size: 14.5px;
+      color: #fdf6e6;
+      background: linear-gradient(180deg, #8b2b34 0%, #5c1920 100%);
+      border: 2px solid var(--brass);
+      border-radius: 8px;
+      padding: 8px 15px;
+      min-height: 44px;
+      cursor: pointer;
+      box-shadow: 0 3px 8px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 232, 178, 0.35);
+      transition: transform 0.12s ease, filter 0.12s ease, box-shadow 0.12s ease;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      line-height: 1.15;
+    }
+    .vic-btn:hover { filter: brightness(1.12); box-shadow: 0 4px 12px rgba(0, 0, 0, 0.55), 0 0 10px var(--gold-glow); }
+    .vic-btn:active { transform: translateY(1px) scale(0.98); }
+    .vic-btn.secondary { background: linear-gradient(180deg, #4b3321 0%, #2d1d12 100%); border-color: var(--brass); color: var(--parchment); }
+    .vic-btn.brass { background: linear-gradient(180deg, #dca447 0%, #9c6a1e 100%); border-color: #f7dca0; color: #231409; text-shadow: 0 1px 0 rgba(255, 240, 200, 0.45); }
+    .vic-btn.compact { padding: 6px 12px; font-size: 13.5px; min-height: 38px; }
+
+    #hud-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      width: 100%;
+    }
+    #objective-card {
+      background: var(--wood-panel);
+      border: 2px solid var(--brass);
+      border-radius: 10px;
+      padding: 8px 14px;
+      max-width: min(490px, 56vw);
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5), inset 0 0 0 1px rgba(236, 197, 111, 0.25);
+      color: var(--parchment);
+    }
+    .objective-kicker {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.9px;
+      color: var(--brass-light);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-bottom: 3px;
+    }
+    .location-pill {
+      background: rgba(201, 146, 59, 0.22);
+      border: 1px solid rgba(201, 146, 59, 0.55);
+      border-radius: 999px;
+      padding: 1px 8px;
+      font-size: 11px;
+      color: #fbe5b2;
+    }
+    .chapter-pill {
+      background: rgba(139, 43, 52, 0.45);
+      border: 1px solid rgba(236, 197, 111, 0.55);
+      border-radius: 999px;
+      padding: 1px 8px;
+      font-size: 11px;
+      color: #fff2d4;
+    }
+    #objective-text { font-size: 14.5px; line-height: 1.3; color: #fff6e4; margin: 0; }
+
+    #hud-actions { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; justify-content: flex-end; }
+    .badge-count {
+      background: var(--brass-light);
+      color: #2a180a;
+      border-radius: 999px;
+      padding: 1px 7px;
+      font-size: 12px;
+      font-weight: 700;
+      min-width: 22px;
+      text-align: center;
+    }
+
+    #hud-bottom { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; width: 100%; }
+    #inventory-bar {
+      background: var(--wood-panel);
+      border: 2px solid var(--brass);
+      border-radius: 10px;
+      padding: 7px 12px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
+      max-width: min(660px, 76vw);
+      overflow-x: auto;
+    }
+    .inv-label {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: var(--brass-light);
+      white-space: nowrap;
+      padding-right: 6px;
+      border-right: 1px solid rgba(201, 146, 59, 0.35);
+    }
+    #inventory-slots { display: flex; align-items: center; gap: 8px; }
+    .inv-slot {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      background: rgba(246, 235, 212, 0.12);
+      border: 1.5px solid rgba(201, 146, 59, 0.65);
+      border-radius: 8px;
+      padding: 4px 10px 4px 6px;
+      color: var(--parchment);
+      font-size: 14px;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+    .inv-slot:hover { background: rgba(236, 197, 111, 0.24); }
+    .inv-slot img { width: 30px; height: 30px; object-fit: contain; }
+    .inv-empty { font-size: 13px; color: rgba(246, 235, 212, 0.72); font-style: italic; padding: 4px 6px; }
+    #controls-chip {
+      background: rgba(28, 17, 11, 0.86);
+      border: 1px solid rgba(201, 146, 59, 0.45);
+      border-radius: 8px;
+      padding: 6px 11px;
+      color: #ebd7b3;
+      font-size: 13px;
+      white-space: nowrap;
+    }
+
+    .fp-pan-btn {
+      position: fixed;
+      top: 50%;
+      transform: translateY(-50%);
+      z-index: 25;
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      border: 2px solid var(--brass);
+      background: rgba(35, 20, 11, 0.78);
+      color: #ffe9b2;
+      font-family: 'Spectral', Georgia, serif;
+      font-size: 26px;
+      font-weight: 700;
+      line-height: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
+      transition: background 0.14s ease, transform 0.14s ease, box-shadow 0.14s ease;
+    }
+    .fp-pan-btn:hover {
+      background: rgba(88, 30, 36, 0.9);
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.6), 0 0 12px var(--gold-glow);
+    }
+    .fp-pan-btn:active { transform: translateY(-50%) scale(0.95); }
+    #btn-pan-left { left: max(12px, env(safe-area-inset-left)); }
+    #btn-pan-right { right: max(12px, env(safe-area-inset-right)); }
+
+    #toast-banner {
+      position: fixed;
+      top: 86px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: linear-gradient(180deg, #3a2315 0%, #24150c 100%);
+      border: 2px solid var(--brass-light);
+      border-radius: 10px;
+      padding: 10px 18px;
+      color: #fff4d8;
+      font-size: 15px;
+      font-weight: 700;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6), 0 0 16px var(--gold-glow);
+      z-index: 65;
+      pointer-events: none;
+      text-align: center;
+      max-width: min(560px, 88vw);
+      opacity: 0;
+      transition: opacity 0.25s ease;
+    }
+    #toast-banner.visible { opacity: 1; }
+
+    #title-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 55;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: radial-gradient(circle at center, rgba(24, 15, 10, 0.32) 0%, rgba(15, 9, 6, 0.72) 100%);
+      pointer-events: auto;
+    }
+    .title-plaque {
+      background: linear-gradient(180deg, rgba(40, 24, 15, 0.94) 0%, rgba(25, 15, 10, 0.96) 100%);
+      border: 3px solid var(--brass);
+      border-radius: 16px;
+      padding: 26px 34px;
+      max-width: 650px;
+      width: 100%;
+      text-align: center;
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.72), inset 0 0 0 2px rgba(236, 197, 111, 0.25);
+      color: var(--parchment);
+    }
+    .title-eyebrow { font-size: 13px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; color: var(--brass-light); margin-bottom: 6px; }
+    .title-main { font-size: clamp(30px, 5vw, 46px); font-weight: 700; line-height: 1.08; margin: 0 0 6px; color: #fff3d4; text-shadow: 0 3px 10px rgba(0, 0, 0, 0.75); }
+    .title-sub { font-size: clamp(18px, 2.5vw, 24px); color: var(--brass-light); margin: 0 0 14px; }
+    .title-blurb { font-size: 15.5px; line-height: 1.45; color: #ebd9b8; margin: 0 auto 16px; max-width: 520px; }
+    .title-name-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      margin: 0 auto 18px;
+      max-width: 400px;
+      flex-wrap: wrap;
+    }
+    .title-name-row label {
+      font-size: 13px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      color: var(--brass-light);
+      white-space: nowrap;
+    }
+    .title-name-input {
+      flex: 1;
+      min-width: 170px;
+      font-family: 'Spectral', Georgia, serif;
+      font-size: 15.5px;
+      font-weight: 700;
+      padding: 7px 12px;
+      border: 2px solid var(--brass);
+      border-radius: 8px;
+      background: rgba(255, 250, 240, 0.94);
+      color: var(--ink);
+      text-align: center;
+    }
+    .title-name-input:focus {
+      outline: none;
+      border-color: var(--brass-light);
+      box-shadow: 0 0 0 2px var(--gold-glow);
+    }
+    .title-actions { display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; }
+    .title-cta { font-size: 17px; padding: 11px 24px; min-height: 48px; }
+
+    /* DIALOGUE */
+    #dialogue-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      padding: 16px;
+      background: linear-gradient(180deg, rgba(16, 10, 7, 0) 45%, rgba(16, 10, 7, 0.55) 100%);
+      pointer-events: auto;
+    }
+    .dialogue-box {
+      background: linear-gradient(180deg, #faf0da 0%, #ecd9b5 100%);
+      border: 3px solid var(--brass-dark);
+      outline: 2px solid var(--brass-light);
+      outline-offset: -6px;
+      border-radius: 14px;
+      width: min(840px, 96vw);
+      max-height: 78dvh;
+      overflow-y: auto;
+      padding: 18px 22px;
+      box-shadow: 0 14px 40px rgba(0, 0, 0, 0.65);
+      display: flex;
+      gap: 18px;
+      align-items: flex-start;
+    }
+    .dialogue-portrait {
+      width: 86px;
+      height: 108px;
+      flex-shrink: 0;
+      background: radial-gradient(circle at center, #3e281b 0%, #22140c 100%);
+      border: 2px solid var(--brass);
+      border-radius: 10px;
+      overflow: hidden;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+    }
+    .dialogue-portrait img { width: 100%; height: 100%; object-fit: contain; object-position: center bottom; }
+    .dialogue-content { flex: 1; min-width: 0; }
+    .dialogue-speaker {
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--burgundy);
+      margin: 0 0 6px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .dialogue-role { font-size: 12px; font-weight: 400; color: var(--ink-soft); background: rgba(122, 82, 25, 0.14); padding: 1px 8px; border-radius: 999px; }
+    .dialogue-text { font-size: 15.5px; line-height: 1.5; color: var(--ink); margin: 0 0 12px; }
+    .vocab-highlight { color: var(--burgundy); font-weight: 700; border-bottom: 2px dotted var(--brass-dark); }
+    .dialogue-clue {
+      background: rgba(201, 146, 59, 0.16);
+      border-left: 3px solid var(--brass-dark);
+      padding: 7px 11px;
+      border-radius: 0 6px 6px 0;
+      font-size: 14px;
+      color: var(--ink-soft);
+      margin-bottom: 12px;
+      font-style: italic;
+    }
+    .dialogue-choices { display: flex; flex-direction: column; gap: 8px; }
+    .choice-btn {
+      font-family: 'Spectral', Georgia, serif;
+      font-size: 15px;
+      font-weight: 700;
+      text-align: left;
+      color: var(--ink);
+      background: rgba(255, 252, 244, 0.85);
+      border: 2px solid var(--brass);
+      border-radius: 8px;
+      padding: 10px 14px;
+      min-height: 44px;
+      cursor: pointer;
+      line-height: 1.3;
+    }
+    .choice-btn:hover { background: #fff7e2; border-color: var(--burgundy); transform: translateX(3px); }
+
+    /* MODALS */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      background: rgba(15, 9, 6, 0.78);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+      pointer-events: auto;
+    }
+    .modal-card {
+      background: linear-gradient(180deg, #faf0da 0%, #ead5ad 100%);
+      border: 3px solid var(--brass-dark);
+      outline: 2px solid var(--brass-light);
+      outline-offset: -7px;
+      border-radius: 14px;
+      width: min(860px, 96vw);
+      max-height: 90dvh;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.78);
+      overflow: hidden;
+    }
+    .modal-header {
+      background: linear-gradient(180deg, #3c2416 0%, #26160d 100%);
+      color: var(--parchment);
+      padding: 12px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      border-bottom: 2px solid var(--brass);
+    }
+    .modal-header h2 { margin: 0; font-size: 20px; color: #fff3d4; }
+    .modal-body { padding: 16px 20px; overflow-y: auto; flex: 1; color: var(--ink); }
+
+    /* CUSTOMIZER STUDIO */
+    .customizer-layout {
+      display: grid;
+      grid-template-columns: 240px 1fr;
+      gap: 18px;
+      align-items: start;
+    }
+    .customizer-preview-col {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      position: sticky;
+      top: 0;
+    }
+    #customizer-preview-canvas {
+      width: 220px;
+      height: 310px;
+      border-radius: 12px;
+      border: 3px solid var(--brass);
+      box-shadow: 0 8px 22px rgba(0,0,0,0.45);
+    }
+    .cust-name-input {
+      width: 100%;
+      font-family: 'Spectral', Georgia, serif;
+      font-size: 16px;
+      font-weight: 700;
+      padding: 8px 12px;
+      border: 2px solid var(--brass-dark);
+      border-radius: 8px;
+      background: #fffaf0;
+      color: var(--ink);
+    }
+    #customizer-options {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 8px 14px;
+    }
+    .cust-group { margin-bottom: 4px; }
+    .cust-label { font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.7px; color: var(--burgundy); margin-bottom: 5px; }
+    .cust-swatches { display: flex; flex-wrap: wrap; gap: 8px; }
+    .cust-swatch {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      border: 2.5px solid #4a301a;
+      cursor: pointer;
+      transition: transform 0.1s ease;
+    }
+    .cust-swatch.selected { outline: 3px solid var(--burgundy); outline-offset: 2px; transform: scale(1.12); }
+    .cust-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .cust-chip {
+      font-family: 'Spectral', Georgia, serif;
+      font-size: 13.5px;
+      font-weight: 700;
+      padding: 6px 11px;
+      border-radius: 8px;
+      border: 1.5px solid var(--brass-dark);
+      background: rgba(255, 250, 240, 0.85);
+      color: var(--ink);
+      cursor: pointer;
+    }
+    .cust-chip.selected { background: var(--burgundy); color: #fff6e4; border-color: var(--brass-light); }
+
+    /* BOY / GIRL STARTING CHARACTER PRESET CARDS */
+    .preset-section {
+      grid-column: 1 / -1;
+      margin-bottom: 6px;
+    }
+    .preset-cards {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+    .preset-card {
+      font-family: 'Spectral', Georgia, serif;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 8px 12px;
+      border-radius: 10px;
+      border: 2px solid var(--brass-dark);
+      background: linear-gradient(180deg, rgba(255, 250, 240, 0.92) 0%, rgba(238, 222, 188, 0.92) 100%);
+      color: var(--ink);
+      cursor: pointer;
+      text-align: left;
+      transition: transform 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease;
+    }
+    .preset-card:hover { border-color: var(--burgundy); transform: translateY(-1px); }
+    .preset-card.selected {
+      background: linear-gradient(180deg, #5d1b23 0%, #3d1116 100%);
+      color: #fff6e4;
+      border-color: var(--brass-light);
+      box-shadow: 0 0 0 2px var(--brass), 0 4px 14px rgba(0, 0, 0, 0.35);
+    }
+    .preset-thumb {
+      width: 52px;
+      height: 68px;
+      border-radius: 8px;
+      background: radial-gradient(circle at center, #4b311e 0%, #24150c 100%);
+      border: 1.5px solid var(--brass);
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+    .preset-thumb img { width: 100%; height: 100%; object-fit: contain; object-position: center bottom; }
+    .preset-meta { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+    .preset-title { font-size: 16px; font-weight: 700; line-height: 1.15; }
+    .preset-sub { font-size: 12.5px; opacity: 0.85; line-height: 1.2; }
+
+    /* AUDIO SETTINGS MODAL */
+    .audio-grid { display: flex; flex-direction: column; gap: 12px; }
+    .audio-row {
+      display: grid;
+      grid-template-columns: 150px 1fr 48px;
+      align-items: center;
+      gap: 12px;
+      background: rgba(255, 250, 240, 0.72);
+      border: 1.5px solid rgba(122, 82, 25, 0.35);
+      border-radius: 9px;
+      padding: 8px 12px;
+    }
+    .audio-row label { font-weight: 700; font-size: 14.5px; color: var(--ink); }
+    .audio-slider { width: 100%; accent-color: var(--burgundy); cursor: pointer; height: 22px; }
+    .audio-val { font-weight: 700; font-size: 13.5px; text-align: right; color: var(--burgundy); }
+    .audio-toggles { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 2px; }
+    .audio-note {
+      font-size: 13px;
+      line-height: 1.4;
+      color: var(--ink-soft);
+      background: rgba(201, 146, 59, 0.14);
+      border-left: 3px solid var(--brass-dark);
+      padding: 8px 11px;
+      border-radius: 0 7px 7px 0;
+    }
+
+    /* UK vs US AUDIO COMPARISON IN CHAPTER 4 */
+    .uk-us-section {
+      margin-bottom: 14px;
+      padding: 11px 13px;
+      background: rgba(56, 34, 20, 0.08);
+      border: 2px solid var(--brass);
+      border-radius: 10px;
+    }
+    .uk-us-header {
+      font-size: 14.5px;
+      font-weight: 700;
+      color: var(--burgundy);
+      margin: 0 0 6px;
+    }
+    .uk-us-note {
+      font-size: 13px;
+      color: var(--ink-soft);
+      margin: 0 0 9px;
+      line-height: 1.38;
+    }
+    .uk-us-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 8px;
+    }
+    .uk-us-card {
+      background: #fffaf0;
+      border: 1.5px solid var(--brass);
+      border-radius: 8px;
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .uk-us-topic { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px; color: var(--ink-soft); }
+    .uk-us-btns { display: flex; gap: 6px; flex-wrap: wrap; }
+    .uk-us-card-note { font-size: 12.5px; color: var(--ink-soft); line-height: 1.3; }
+
+    .dialogue-voice-controls { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; }
+    .dialogue-subtitles-off {
+      font-size: 13.5px;
+      font-style: italic;
+      color: var(--ink-soft);
+      background: rgba(201, 146, 59, 0.14);
+      padding: 8px 11px;
+      border-radius: 8px;
+      margin: 0 0 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    /* LANGUAGE PUZZLE MODAL */
+    .puzzle-slots { display: flex; flex-direction: column; gap: 10px; margin-bottom: 14px; }
+    .puzzle-slot-card {
+      background: rgba(255, 251, 240, 0.85);
+      border: 2px solid var(--brass);
+      border-radius: 10px;
+      padding: 10px 14px;
+    }
+    .puzzle-slot-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 4px; color: var(--burgundy); }
+    .puzzle-slot-prompt { margin: 4px 0 8px; font-size: 15px; line-height: 1.4; }
+    .puzzle-dropzone {
+      min-height: 44px;
+      border: 2px dashed var(--brass-dark);
+      border-radius: 8px;
+      padding: 8px 12px;
+      background: rgba(201, 146, 59, 0.1);
+      color: var(--ink-soft);
+      font-size: 14px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+    }
+    .puzzle-dropzone.awaiting { border-color: var(--burgundy); background: rgba(139, 43, 52, 0.08); }
+    .puzzle-dropzone.drag-over { background: rgba(236, 197, 111, 0.35); border-style: solid; }
+    .puzzle-dropzone.filled { border-style: solid; border-color: #3c7a4e; background: rgba(60, 122, 78, 0.14); color: var(--ink); font-weight: 700; }
+    .puzzle-bank-title { font-size: 13.5px; font-weight: 700; color: var(--burgundy); margin-bottom: 8px; }
+    .puzzle-bank { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; }
+    .puzzle-card {
+      font-family: 'Spectral', Georgia, serif;
+      text-align: left;
+      background: #fffaf0;
+      border: 2px solid var(--brass);
+      border-radius: 9px;
+      padding: 9px 12px;
+      cursor: grab;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      color: var(--ink);
+    }
+    .puzzle-card.selected { border-color: var(--burgundy); background: #fff0cc; box-shadow: 0 0 0 2px var(--burgundy); }
+    .puzzle-card-main { font-size: 14px; font-weight: 700; line-height: 1.3; }
+    .puzzle-card-sub { font-size: 12px; color: var(--ink-soft); font-style: italic; }
+    .puzzle-feedback { margin-top: 12px; padding: 10px 14px; border-radius: 8px; font-size: 14.5px; font-weight: 700; line-height: 1.4; }
+    .puzzle-feedback.error { background: rgba(139, 43, 52, 0.14); border: 1.5px solid var(--burgundy); color: var(--burgundy); }
+    .puzzle-feedback.success { background: rgba(46, 125, 72, 0.16); border: 1.5px solid #2e7d48; color: #1b542e; }
+
+    /* PHRASEBOOK */
+    .phrase-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 10px; }
+    .phrase-card { background: rgba(255, 251, 240, 0.85); border: 2px solid var(--brass); border-radius: 10px; padding: 11px 13px; }
+    .phrase-card.locked { opacity: 0.62; border-style: dashed; background: rgba(226, 210, 178, 0.55); }
+    .phrase-word { font-size: 17.5px; font-weight: 700; color: var(--burgundy); margin: 0 0 4px; display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
+    .source-tag { font-size: 11px; font-weight: 700; background: rgba(110, 31, 39, 0.12); color: var(--burgundy); border: 1px solid rgba(110, 31, 39, 0.28); border-radius: 999px; padding: 1px 7px; }
+    .phrase-meaning { font-size: 14.5px; font-weight: 700; margin: 0 0 5px; }
+    .phrase-detail { font-size: 13px; line-height: 1.38; color: var(--ink-soft); margin: 3px 0; }
+
+    /* REPAIR PANEL */
+    #repair-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 55;
+      background: rgba(12, 8, 5, 0.84);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 12px;
+      pointer-events: auto;
+    }
+    .repair-frame {
+      background: linear-gradient(180deg, #2b1a10 0%, #1a1009 100%);
+      border: 3px solid var(--brass);
+      border-radius: 14px;
+      width: min(980px, 97vw);
+      height: min(640px, 94dvh);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.85), 0 0 28px rgba(201, 146, 59, 0.25);
+    }
+    .repair-header {
+      padding: 10px 16px;
+      background: rgba(20, 12, 7, 0.92);
+      border-bottom: 2px solid var(--brass);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      color: var(--parchment);
+    }
+    .repair-header h2 { margin: 0; font-size: 18px; color: var(--brass-light); }
+    .repair-step-pill { font-size: 13.5px; color: #fff3d4; background: rgba(201, 146, 59, 0.22); border: 1px solid var(--brass); border-radius: 999px; padding: 4px 12px; }
+    .repair-canvas-wrap { position: relative; flex: 1; min-height: 0; width: 100%; }
+    #repair-canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+    #repair-canvas:active { cursor: grabbing; }
+    .repair-footer {
+      padding: 8px 14px;
+      background: rgba(20, 12, 7, 0.94);
+      border-top: 1px solid rgba(201, 146, 59, 0.45);
+      color: #e9d7b4;
+      font-size: 13px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    #portal-flash {
+      position: fixed;
+      inset: 0;
+      z-index: 75;
+      background: radial-gradient(circle at center, #fff7d6 0%, #e7a93d 45%, #2a140c 100%);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.65s ease;
+    }
+    #portal-flash.active { opacity: 1; }
+
+    @media (max-width: 820px) {
+      .customizer-layout { grid-template-columns: 1fr; }
+      .customizer-preview-col { position: static; }
+      #objective-card { max-width: 58vw; padding: 6px 10px; }
+      #objective-text { font-size: 13px; }
+      #controls-chip { display: none; }
+      .dialogue-box { padding: 13px; gap: 11px; }
+      .dialogue-portrait { width: 64px; height: 82px; }
+    }
+
+    @media (max-height: 460px) {
+      .modal-backdrop { padding: 4px; }
+      .modal-card { max-height: 98dvh; }
+      .modal-header { padding: 5px 12px; }
+      .modal-header h2 { font-size: 15px; }
+      .modal-body { padding: 6px 12px; }
+      .customizer-layout { grid-template-columns: 165px 1fr; gap: 10px; }
+      .customizer-preview-col { gap: 4px; }
+      #customizer-preview-canvas { width: 112px; height: 132px; }
+      .vic-btn { min-height: 34px; padding: 5px 10px; font-size: 13px; }
+      .cust-group { margin-bottom: 4px; }
+      .cust-swatch { width: 24px; height: 24px; }
+      .cust-chip { padding: 3px 7px; font-size: 11.5px; }
+      .cust-name-input { padding: 4px 8px; font-size: 13px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-root"></div>
+
+  <!-- Live HUD Overlay -->
+  <div id="ui-layer">
+    <div id="hud-top">
+      <div id="objective-card" class="pointer-auto hidden">
+        <div class="objective-kicker">
+          <span id="chapter-pill" class="chapter-pill">Ch. 1: A Stranger in London</span>
+          <span id="location-pill" class="location-pill">2026 Study</span>
+        </div>
+        <p id="objective-text">Look right toward your desk and inspect the antique copy of A Christmas Carol.</p>
+      </div>
+
+      <div id="hud-actions" class="pointer-auto hidden">
+        <button id="btn-phrasebook" class="vic-btn compact" title="Victorian Phrasebook (P)">
+          Phrasebook <span id="phrase-badge" class="badge-count">0/15</span>
+        </button>
+        <button id="btn-help" class="vic-btn secondary compact" title="Controls &amp; Help (H)">
+          Help
+        </button>
+        <button id="btn-audio-settings" class="vic-btn secondary compact" title="Audio Settings &amp; Subtitles (M to Mute)">
+          🔊 Audio
+        </button>
+      </div>
+    </div>
+
+    <div id="hud-bottom">
+      <div id="inventory-bar" class="pointer-auto hidden">
+        <span class="inv-label">Satchel</span>
+        <div id="inventory-slots">
+          <span class="inv-empty">Empty — explore to find items</span>
+        </div>
+      </div>
+
+      <div id="controls-chip" class="hidden">
+        Pan: A/D, Arrows, or Drag &nbsp;|&nbsp; Interact: Click or E / Space
+      </div>
+    </div>
+  </div>
+
+  <button id="btn-pan-left" class="fp-pan-btn hidden" type="button" aria-label="Look Left" title="Look Left (A / Left Arrow)">‹</button>
+  <button id="btn-pan-right" class="fp-pan-btn hidden" type="button" aria-label="Look Right" title="Look Right (D / Right Arrow)">›</button>
+
+  <div id="toast-banner"></div>
+  <div id="portal-flash"></div>
+
+  <!-- Title Screen Overlay -->
+  <div id="title-overlay">
+    <div class="title-plaque">
+      <div class="title-eyebrow">A Complete 5-Chapter First-Person Victorian Adventure</div>
+      <h1 class="title-main">Lost in London: 1843</h1>
+      <div class="title-sub">The Time Machine</div>
+      <p class="title-blurb">
+        An antique 1843 copy of <em>A Christmas Carol</em> hums with golden clockwork.
+        Step into a snowy Victorian London through your own eyes, decode unfamiliar
+        expressions through context clues, and physically repair the Time Machine to return to 2026.
+      </p>
+      <div class="title-name-row">
+        <label for="title-name-input">Traveler Name</label>
+        <input id="title-name-input" class="title-name-input" type="text" maxlength="18" placeholder="Optional (e.g. Alex)">
+      </div>
+      <div class="title-actions">
+        <button id="btn-start-game" class="vic-btn brass title-cta">Begin Adventure</button>
+        <button id="btn-continue-game" class="vic-btn title-cta hidden">Continue Saved Journey</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Dialogue Overlay -->
+  <div id="dialogue-overlay" class="hidden">
+    <div class="dialogue-box">
+      <div class="dialogue-portrait" id="dialogue-portrait-wrap">
+        <img id="dialogue-portrait-img" src="" alt="">
+      </div>
+      <div class="dialogue-content">
+        <div class="dialogue-speaker">
+          <span id="dialogue-speaker-name">Speaker</span>
+          <span id="dialogue-speaker-role" class="dialogue-role"></span>
+          <span class="dialogue-voice-controls">
+            <button id="btn-dialogue-voice" class="vic-btn brass compact">🔊 Replay</button>
+            <button id="btn-dialogue-stop" class="vic-btn secondary compact" title="Stop spoken voice">⏹ Stop</button>
+          </span>
+        </div>
+        <p id="dialogue-text" class="dialogue-text"></p>
+        <div id="dialogue-subtitles-off" class="dialogue-subtitles-off hidden">
+          <span>Subtitles are hidden (spoken dialogue active).</span>
+          <button id="btn-show-subtitles-inline" class="vic-btn secondary compact" type="button">Show Subtitles</button>
+        </div>
+        <div id="dialogue-clue" class="dialogue-clue hidden"></div>
+        <div id="dialogue-choices" class="dialogue-choices"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Audio Settings & Accessibility Modal -->
+  <div id="audio-settings-modal" class="modal-backdrop hidden">
+    <div class="modal-card" style="max-width: 580px;">
+      <div class="modal-header">
+        <h2>Audio Settings &amp; Accessibility</h2>
+        <button id="btn-close-audio" class="vic-btn secondary compact">Close</button>
+      </div>
+      <div class="modal-body">
+        <div class="audio-grid">
+          <div class="audio-row">
+            <label for="slider-master-vol">Master Volume</label>
+            <input id="slider-master-vol" class="audio-slider" type="range" min="0" max="100" value="85">
+            <span id="val-master-vol" class="audio-val">85%</span>
+          </div>
+          <div class="audio-row">
+            <label for="slider-music-vol">Music Volume</label>
+            <input id="slider-music-vol" class="audio-slider" type="range" min="0" max="100" value="55">
+            <span id="val-music-vol" class="audio-val">55%</span>
+          </div>
+          <div class="audio-row">
+            <label for="slider-dialogue-vol">Dialogue Volume</label>
+            <input id="slider-dialogue-vol" class="audio-slider" type="range" min="0" max="100" value="95">
+            <span id="val-dialogue-vol" class="audio-val">95%</span>
+          </div>
+          <div class="audio-row">
+            <label for="slider-sfx-vol">SFX &amp; Ambience</label>
+            <input id="slider-sfx-vol" class="audio-slider" type="range" min="0" max="100" value="80">
+            <span id="val-sfx-vol" class="audio-val">80%</span>
+          </div>
+          <div class="audio-toggles">
+            <button id="btn-audio-mute-toggle" type="button" class="vic-btn secondary compact">🔊 Mute All</button>
+            <button id="btn-audio-subtitles-toggle" type="button" class="vic-btn secondary compact">Subtitles: On</button>
+            <button id="btn-audio-replay-last" type="button" class="vic-btn brass compact">🔊 Replay Last Dialogue</button>
+            <button id="btn-audio-test-voice" type="button" class="vic-btn secondary compact">Test Voice</button>
+          </div>
+          <div class="audio-note">
+            <strong>Accessibility &amp; Language Note:</strong> This adventure is 100% playable with or without sound—subtitles are enabled by default and you can press <strong>M</strong> anytime to mute. Modern synthesized voices help you listen along and compare British and American English; they are modern educational voices rather than historical 1843 recordings.
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Interactive Language & Listening Puzzle Modal -->
+  <div id="puzzle-modal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="puzzle-title">Language Investigation</h2>
+        <button id="btn-close-puzzle" class="vic-btn secondary compact">Step Back</button>
+      </div>
+      <div class="modal-body">
+        <p id="puzzle-subtitle" style="margin-top:0; font-size:14.5px; color:var(--ink-soft);"></p>
+        <div id="puzzle-body"></div>
+        <div id="puzzle-feedback" class="puzzle-feedback hidden"></div>
+        <div style="display:flex; justify-content:flex-end; margin-top:14px;">
+          <button id="btn-puzzle-check" class="vic-btn brass">Confirm Answer</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Victorian Phrasebook Modal -->
+  <div id="phrasebook-modal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2>The Time Traveler's Phrasebook</h2>
+        <button id="btn-close-phrasebook" class="vic-btn secondary compact">Close</button>
+      </div>
+      <div class="modal-body">
+        <p style="margin-top:0; color: var(--ink-soft); font-size: 14.5px;">
+          Expressions from 1843 London, <em>A Christmas Carol</em>, and modern British English are recorded here as you uncover their context clues.
+        </p>
+        <div id="phrasebook-list" class="phrase-grid"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Controls & Help Modal -->
+  <div id="help-modal" class="modal-backdrop hidden">
+    <div class="modal-card" style="max-width: 620px;">
+      <div class="modal-header">
+        <h2>Traveler's Guide &amp; Controls</h2>
+        <button id="btn-close-help" class="vic-btn secondary compact">Close</button>
+      </div>
+      <div class="modal-body">
+        <h3 style="margin: 0 0 8px; color: var(--burgundy);">Exploring 1843 London (First-Person)</h3>
+        <ul style="margin: 0 0 12px; padding-left: 20px; line-height: 1.5;">
+          <li><strong>Look &amp; Pan Around:</strong> Use <strong>A / D</strong> or <strong>Arrow Keys</strong>, drag smoothly with your mouse/trackpad, or gently move your pointer near the left/right edges.</li>
+          <li><strong>Interact / Enter Doors:</strong> Click or tap directly on any character, clue, glowing object, or doorway—or press <strong>E</strong>, <strong>Space</strong>, or <strong>Enter</strong> when focused.</li>
+          <li><strong>Phrasebook &amp; Audio:</strong> Press <strong>P</strong> for your Victorian Phrasebook, <strong>H</strong> for Help, or <strong>M</strong> to toggle Mute anytime.</li>
+        </ul>
+        <h3 style="margin: 0 0 8px; color: var(--burgundy);">Hands-On Repairs (Mouse &amp; Chromebook Trackpad)</h3>
+        <ul style="margin: 0 0 12px; padding-left: 20px; line-height: 1.5;">
+          <li><strong>Drag or Click-to-Grab:</strong> Press &amp; hold to drag components, OR on a Chromebook trackpad, quick-click to pick up, move your pointer, and click again to place!</li>
+          <li><strong>Circular Turning:</strong> Move your pointer in smooth circles around gears, screws, cranks, and dials to turn them directly.</li>
+          <li><strong>Levers:</strong> Drag levers smoothly along their vertical brass tracks onto the glowing target marks.</li>
+        </ul>
+        <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:12px;">
+          <button id="btn-reset-save" class="vic-btn secondary compact">Start Fresh Journey</button>
+          <button id="btn-help-ok" class="vic-btn brass compact">Back to Adventure</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Hands-On Time Machine Repair Panel -->
+  <div id="repair-modal" class="hidden">
+    <div class="repair-frame">
+      <div class="repair-header">
+        <h2 id="repair-title">Chronometer Housing — Hands-On Repair</h2>
+        <span id="repair-step-pill" class="repair-step-pill">Step 1</span>
+        <div style="display:flex; gap:8px;">
+          <button id="btn-repair-replay-hint" class="vic-btn secondary compact">Replay Instructions</button>
+          <button id="btn-close-repair" class="vic-btn secondary compact">Step Back</button>
+        </div>
+      </div>
+      <div class="repair-canvas-wrap">
+        <canvas id="repair-canvas"></canvas>
+      </div>
+      <div class="repair-footer">
+        <span id="repair-hint">Follow the hands-on step above.</span>
+        <span style="color: var(--brass-light);">Mouse Drag or Chromebook Trackpad Click-to-Grab</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Grand 2026 Completion Certificate Modal -->
+  <div id="complete-modal" class="modal-backdrop hidden">
+    <div class="modal-card" style="max-width: 660px;">
+      <div class="modal-header">
+        <h2>Welcome Back to 2026 — Journey Complete!</h2>
+        <button id="btn-close-complete" class="vic-btn secondary compact">Close</button>
+      </div>
+      <div class="modal-body" style="text-align: center;">
+        <p style="font-size: 19px; color: var(--burgundy); font-weight: 700; margin-top: 4px;">
+          The Chronometer Portal Carried You Safely Home!
+        </p>
+        <p style="font-size: 15.5px; line-height: 1.5; margin-bottom: 14px;">
+          Back in your snowy 2026 study, the antique 1843 copy of <em>A Christmas Carol</em> rests quietly
+          on your desk. Across five chapters in Victorian London, you saw how language evolves over
+          centuries—yet curiosity, careful listening, and kindness still connect people across every generation.
+        </p>
+        <div id="complete-summary" style="background: rgba(201,146,59,0.16); border: 1.5px solid var(--brass); border-radius: 10px; padding: 12px 16px; text-align: left; margin-bottom: 18px; font-size: 14.5px; line-height: 1.55;">
+        </div>
+        <div style="display:flex; justify-content:center; gap:10px; flex-wrap:wrap;">
+          <button id="btn-complete-explore" class="vic-btn brass">Explore Study &amp; 1843</button>
+          <button id="btn-complete-phrasebook" class="vic-btn">Review Phrasebook</button>
+          <button id="btn-complete-replay" class="vic-btn secondary">Play New Adventure</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>
